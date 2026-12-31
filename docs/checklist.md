@@ -12,6 +12,6 @@
 - [x] GitHub: source, decompilation, downloads, checked signed out
 - [x] GitLab: source, decompilation, downloads, checked signed out
 - [x] Website card in four languages and preview picture ready on the server
-- [ ] `sudo bash ~/nijntjeenhaarfiets-install/install-on-server.sh` on the server (Rick)
-- [ ] Live on games.nostalgiarealm.com, checked signed out
+- [x] `sudo bash ~/nijntjeenhaarfiets-install/install-on-server.sh` on the server (Rick)
+- [x] Live on games.nostalgiarealm.com, checked signed out
 - [x] Tools archived, shared notes updated

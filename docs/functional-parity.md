@@ -47,7 +47,7 @@ The program moves things in steps of its own: sliding pictures, nijntje's walk a
 | Chrome on an Android 15 emulator, real taps, upright and turned, closed and started again | passed |
 | Processor time, a phone's screen, boards sliding in one after another | 2.5 ms per picture on the busiest thread, 17 pictures a second as the original draws them; memory level at 67 MB |
 | Build from a fresh clone | identical to the release build |
-| Public website | to be done as soon as it is installed |
+| Public website, 31 December 2026: 414 file and header checks against the release; the play-through with restart in Chromium, Firefox and WebKit, also at phone size; missing files (404), ranges past the end (416) and partial downloads compared, none kept in a cache; card and Play link in four languages | passed; with gzip accepted, a range past the end of a compressed file gets the whole correct file (200) |
 
 Not tested: a real controller, a real iPhone, iPad or Android device, native Windows, and macOS (the two apps were built and signed ad hoc on Linux and their signatures read back, never started). Not every page, word and board was played.
 
