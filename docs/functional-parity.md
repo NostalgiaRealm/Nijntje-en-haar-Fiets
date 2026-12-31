@@ -33,7 +33,17 @@ The program moves things in steps of its own: sliding pictures, nijntje's walk a
 
 ## Tests of 1.0.0
 
-@@TESTS@@
+| Test | Result |
+|---|---|
+| Played: two questions of pointing out, one sheet of shadows, one board of the path, reading aloud, options changed, closed and started again. Chromium, Firefox, WebKit, each also at phone size, and installed Chrome and Firefox | passed |
+| Pointing out: both series and the start of the first again. Shadows: all 14 sheets. The path: a whole level, the film and the next level. Chromium; all three levels of the path were played during development | passed |
+| Touch cursor, simulated controller from start to restart, F9, skip and mute. Chromium, Firefox, WebKit | passed |
+| Clicks on the edge of the path. Chromium, WebKit | passed |
+| Refused downloads (429 with and without Retry-After, 503) and answers cut in half. Chromium, Firefox, WebKit | passed; 4 requests to the start screen, 15.7 MB in this play-through |
+| Website update with a returning player, an open tab and a new visitor (simulated older version) | passed, Chromium |
+| Fixed tables ([table-limits.md](table-limits.md)) | 42 files fit, all 60 boards have a way out |
+| Fast arrow keys in all four windows | whole pictures, no speech twice |
+| Desktop packages, Android, processor time, public website | done after packaging: see this file in the newest source |
 
 Not tested: a real controller, a real iPhone, iPad or Android device, native Windows, and macOS (the two apps were built and signed ad hoc on Linux and their signatures read back, never started). Not every page, word and board was played.
 

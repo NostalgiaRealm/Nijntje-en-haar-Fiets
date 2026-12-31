@@ -6,7 +6,7 @@
 - [x] 51 screens and the settings file compared with the running original
 - [x] Three shape games played to their end during development
 - [x] Fault at the edge of the path game repaired, with a check
-- [ ] Build from a fresh clone
+- [x] Build from a fresh clone: identical to the release build
 - [ ] Test round on the release build: browsers, phone size, installed browsers, Android, Linux app, Windows packages
 - [ ] Update, refused downloads, processor time, memory
 - [ ] GitHub and GitLab: source, decompilation, downloads, checked signed out
