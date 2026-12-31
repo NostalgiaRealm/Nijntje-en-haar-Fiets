@@ -43,7 +43,11 @@ The program moves things in steps of its own: sliding pictures, nijntje's walk a
 | Website update with a returning player, an open tab and a new visitor (simulated older version) | passed, Chromium |
 | Fixed tables ([table-limits.md](table-limits.md)) | 42 files fit, all 60 boards have a way out |
 | Fast arrow keys in all four windows | whole pictures, no speech twice |
-| Desktop packages, Android, processor time, public website | done after packaging: see this file in the newest source |
+| The same play-through with restart in the Linux AppImage and folder, and in the Windows installer and zip under Wine 11.23 (new prefixes, two cold starts photographed) | passed |
+| Chrome on an Android 15 emulator, real taps, upright and turned, closed and started again | passed |
+| Processor time, a phone's screen, boards sliding in one after another | 2.5 ms per picture on the busiest thread, 17 pictures a second as the original draws them; memory level at 67 MB |
+| Build from a fresh clone | identical to the release build |
+| Public website | to be done as soon as it is installed |
 
 Not tested: a real controller, a real iPhone, iPad or Android device, native Windows, and macOS (the two apps were built and signed ad hoc on Linux and their signatures read back, never started). Not every page, word and board was played.
 
