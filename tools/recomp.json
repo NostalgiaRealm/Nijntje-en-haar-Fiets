@@ -1,0 +1,28 @@
+{
+ "analysis": "original-game-decompiled/analysis",
+ "programs": {
+  "nijntje6": {
+   "files": [
+    "original-game-decompiled/original/disc/NIJNTJE/NIJNTJE6/NIJNTJE6.EXE"
+   ],
+   "fixes": [
+    [
+     "NIJNTJEA",
+     2,
+     "0x3231",
+     "7f06",
+     "7706",
+     "VormVolgen: a click on the top row or left column of pixels of the picture gave row or column -1 and marked a wrong cell"
+    ],
+    [
+     "NIJNTJEA",
+     2,
+     "0x3237",
+     "7e03",
+     "7603",
+     "VormVolgen: a click on the top row or left column of pixels of the picture gave row or column -1 and marked a wrong cell"
+    ]
+   ]
+  }
+ }
+}
