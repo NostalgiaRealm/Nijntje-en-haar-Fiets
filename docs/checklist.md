@@ -10,7 +10,7 @@
 - [x] Test round on the release build: browsers, phone size, installed browsers, Android, Linux app, Windows packages
 - [x] Update, refused downloads, processor time, memory
 - [x] GitHub: source, decompilation, downloads, checked signed out
-- [ ] GitLab: published and compared; still to be checked signed out
+- [x] GitLab: source, decompilation, downloads, checked signed out
 - [x] Website card in four languages and preview picture ready on the server
 - [ ] `sudo bash ~/nijntjeenhaarfiets-install/install-on-server.sh` on the server (Rick)
 - [ ] Live on games.nostalgiarealm.com, checked signed out
