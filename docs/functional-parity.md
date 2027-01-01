@@ -1,6 +1,6 @@
 # Differences and tests
 
-State of 1.0.0, 31 December 2026. Reference: `NIJNTJE6.EXE` (1997) in Windows 3.1 in DOSBox Staging. Full parity is not claimed.
+State of 1.0.1, 1 January 2027. Reference: `NIJNTJE6.EXE` (1997) in Windows 3.1 in DOSBox Staging. Full parity is not claimed.
 
 ## Compared with the original
 
@@ -31,6 +31,32 @@ Added: touch cursor, controller, pause, volume, fullscreen, F9, the skip button,
 
 The program moves things in steps of its own: sliding pictures, nijntje's walk and the film. They follow the 18.2 Hz clock of Windows 3.1, in the port too. Measured in both: a new question slides in 1.2 seconds, the film takes 6.3 seconds in the original and 6.4 in the port. There is no movement per picture, no camera and no interpolation, so a faster display changes nothing and there is no frame limit to remove. The page itself draws at the speed of the display.
 
+## Tests of 1.0.1
+
+1.0.1 changes how the page downloads the sounds. Only what that can affect was tested again, on the website build.
+
+How long the game stood still for downloads, on a line simulated on this computer, from an empty cache. No real phone on a mobile network was tried.
+
+| Part | 1.0.0, 4G | 1.0.1, 4G | 1.0.0, 3G | 1.0.1, 3G |
+|---|--:|--:|--:|--:|
+| First page and three clicked words | 598 ms | 1 ms | 2070 ms | 0 ms |
+| Two more pages | 657 ms | 0 ms | 2444 ms | 0 ms |
+| Leafing on quickly | 1737 ms | 6 ms | 3878 ms | 9 ms |
+| Seven lines, option "Laatste woorden weg" | 875 ms | 1 ms | 2610 ms | 1 ms |
+| Pointing out, right and wrong answers | 1003 ms | 3 ms | 3051 ms | 1 ms |
+
+4G is 70 ms delay and 12 Mbit/s, 3G 200 ms and 3 Mbit/s; Chromium, `tools/check-slow.mjs`. The questions are random, so the number of sounds in the last row differs per run. In Firefox and WebKit on 4G the game waited 1 ms or less in every part. The reading mode with rhymes was not played on a slow line; a script checked that each of its sounds is fetched ahead.
+
+| Test | Result |
+|---|---|
+| The play-through with restart, Chromium, Firefox and WebKit, also at phone size | passed |
+| Refused downloads (429 with and without Retry-After, 503) and answers cut in half. Chromium, Firefox, WebKit | passed |
+| Website update from 1.0.0: returning player, open tab, new visitor. Chromium | passed; unchanged files are not downloaded again |
+| Pointing out: both series and the start of the first again. Chromium | passed |
+| Processor time and memory | 3.3 ms per picture on the busiest thread, measured while the computer was in use; memory level at 67 MB |
+
+Not repeated: the comparison of the 51 pictures, shadows and the path to their end, the controller and touch checks, installed Chrome and Firefox. The desktop packages and Android are not built or tested for 1.0.1 yet.
+
 ## Tests of 1.0.0
 
 | Test | Result |
@@ -56,6 +82,7 @@ Not tested: a real controller, a real iPhone, iPad or Android device, native Win
 | Symptom | Cause | Check |
 |---|---|---|
 | A click on the top or left edge of the path game coloured a square on the other side, sometimes leaving no way out; also in the original | row or column -1 (`1008:31c3`) | `check-games.mjs edge` |
+| The game stood still for every sound it had to download | the game thread fetched files with synchronous requests | `check-slow.mjs`, fails on 1.0.0 |
 
 No defects are open.
 

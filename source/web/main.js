@@ -8,6 +8,7 @@ import { Audio } from './page/audio.js';
 import { Drive } from './page/storage.js';
 import { translateKey } from './page/keys.js';
 import { Gate, HttpError, createGateBuffer } from './net.js';
+import { Ahead, createStore } from './ahead.js';
 import { TEXTS } from './texts.js';
 import { createTouchCursor } from './touch-cursor.js';
 
@@ -405,7 +406,8 @@ function pageFetch(read, url) {
 }
 
 // ---------------- start and end ----------------
-let loaded = null, sizes = {};
+let loaded = null, sizes = {}, ahead = null;
+const whole = (url, size) => gate.get(url, b => b.byteLength === size);
 /** a file of game/, whole: its size is in files.json */
 const get = f => pageFetch(url => gate.get(url, b => !sizes[f] || b.byteLength === sizes[f]), new URL(gameUrl + f, location.href).href);
 const FACES = [['PortSans', 'LiberationSans', 'Regular', '400'], ['PortSans', 'LiberationSans', 'Bold', '700'], ['PortSerif', 'LiberationSerif', 'Regular', '400'], ['PortSerif', 'LiberationSerif', 'Bold', '700']];
@@ -419,7 +421,9 @@ function load() {
       ...FACES.map(async ([family, file, style, weight]) => [family, weight, await get(`fonts/${file}-${style}.ttf`)]),
     ]);
     const index = Object.fromEntries(Object.entries(files.index).map(([p, f]) => [p, f.at === undefined ? { ...f, url: baseUrl + f.url } : f]));
-    return { files, index, meta, module: await WebAssembly.compile(wasm), pack, fonts, workerUrl: URL.createObjectURL(new Blob([code], { type: 'text/javascript' })) };
+    const store = createStore(index), sets = Object.fromEntries(Object.entries(files.sets).map(([n, f]) => [n, { url: new URL(gameUrl + f, location.href).href, size: sizes[f] }]));
+    ahead = new Ahead(store, index, sets, whole, () => { if (!retryFn) { gate.reset(); netBusy(0); } });
+    return { files, index, store, meta, module: await WebAssembly.compile(wasm), pack, fonts, workerUrl: URL.createObjectURL(new Blob([code], { type: 'text/javascript' })) };
   })().catch(e => { loaded = null; throw e; });
 }
 const devOn = new Set();          // lines for the .INI file, this visit only
@@ -435,7 +439,7 @@ async function startGame() {
     worker = new Worker(d.workerUrl, { type: 'module', name: GAME.program });
     worker.onmessage = e => onMessage(e.data);
     worker.onerror = e => ended(T.crashed + (e.message || 'worker'), true);
-    worker.postMessage({ dir: GAME.dir, backSpots: GAME.back, printerDpi: GAME.printerDpi, channel, files: withDevTools(drive.files), audio: audio.available, module: d.module, meta: d.meta, index: d.index, pack: d.pack, fonts: d.fonts, net, debug: params.has('log'), trace: params.has('trace') });
+    worker.postMessage({ dir: GAME.dir, backSpots: GAME.back, printerDpi: GAME.printerDpi, channel, files: withDevTools(drive.files), audio: audio.available, module: d.module, meta: d.meta, index: d.index, pack: d.pack, store: d.store, fonts: d.fonts, debug: params.has('log'), trace: params.has('trace') });
   } catch (e) { console.error(e); ended(T.crashed + (e.message || e), true); }
 }
 function ended(text, broken) {
@@ -447,7 +451,7 @@ function ended(text, broken) {
   $('start').hidden = false; $('play').disabled = false; $('play').textContent = broken ? T.restart : T.again; $('status').textContent = text;
   $('play').focus({ preventScroll: true });
 }
-const log = [], sounds = [], drawn = [];
+const reads = [], log = [], sounds = [], drawn = [];
 const keep = (list, x) => { list.push(x); if (list.length > 400) list.shift(); };
 function onMessage(msg) {
   switch (msg.type) {
@@ -457,19 +461,19 @@ function onMessage(msg) {
       if (ui.touchCursor && byTouch()) showTouchCursor(); else if (pad.active) placeCursor();
       if (!drive.saved) note(T.saveFailed, 8000);
       setPaused(wantPause());
+      ahead.want(GAME.ahead(null, window.__game.ini()));
       break;
+    case 'need': ahead.need(msg.path, (url, size) => pageFetch(u => whole(u, size), url)).catch(e => ended(T.crashed + (e.message || e), true)); break;
+    case 'read': reads.push({ path: msg.path, waited: msg.waited }); ahead.want(GAME.ahead(msg.path)); break;
     case 'audio':
       if (msg.op === 'play') { keep(sounds, msg.name || '?'); audio.play(msg.bytes, msg.loop); } else if (msg.op === 'stop') audio.stop(); else if (msg.op === 'midi') audio.midi(msg.s, msg.a, msg.b);
       break;
     case 'beep': audio.beep(); break;
     case 'cursor': cursor = msg.cursor; applyCursor(); break;
     case 'screen': screenName = msg.name; break;
-    case 'file': drive.set(msg.path, withoutDevTools(msg.path, msg.entry)); break;
+    case 'file': drive.set(msg.path, withoutDevTools(msg.path, msg.entry)); if (msg.path === GAME.ini) ahead.want(GAME.ahead(null, window.__game.ini())); break;
     case 'print': showPrint(msg.doc); break;
     case 'help': if (msg.cmd !== 2) showHelp(typeof msg.data === 'string' ? msg.data : ''); break;   // HELP_QUIT
-    case 'busy': netBusy(msg.ms); break;
-    case 'unbusy': netBusy(0); break;
-    case 'stalled': netFailed(msg.file, msg.status, () => { Atomics.store(ctl, CTL.RETRY, 1); Atomics.notify(ctl, CTL.RETRY); }); break;
     case 'log': keep(log, msg.text); if (params.has('log')) console.log('[game]', msg.text); break;
     case 'text': keep(drawn, msg.text); break;
     case 'files': filesWanted?.(msg.list); break;
@@ -536,7 +540,7 @@ watchDpr();
 // for the checks (tools/) and the desktop app
 window.__game = {
   state: () => ({ running, paused, clean, screen: screenName, talk: ctl ? Atomics.load(ctl, CTL.TALK) : 0, frame: ctl ? Atomics.load(ctl, CTL.FRAME_SEQ) : 0, audio: { ...audio.stats, playing: !!audio.cur, notes: audio.notes.size, context: audio.ctx ? audio.ctx.state : 'none' }, cursor: typeof cursor === 'string' ? cursor : cursor.id }),
-  pointer: () => [pos.x, pos.y], scene: () => ({ ...sceneCss }), sounds, drawn, log, restart,
+  pointer: () => [pos.x, pos.y], scene: () => ({ ...sceneCss }), sounds, drawn, log, reads, ahead: () => ahead && { idle: !ahead.busy, queue: [...ahead.queue], has: n => ahead.has(n) }, restart,
   ini: () => { const f = drive && drive.files.get(GAME.ini); return f ? new TextDecoder('windows-1252').decode(f.data) : null; },
   memory: () => new Promise(res => { memoryWanted = res; command({ cmd: 'memory' }); }),
   files: () => new Promise(res => { filesWanted = res; command({ cmd: 'files' }); }),

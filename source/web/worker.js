@@ -4,9 +4,9 @@
 import { createSystem } from '../host/system16.js';
 import api from '../host/win16-api.json';
 import { CTL, W, H, SLOT, RingReader } from './channel.js';
-import { Gate } from './net.js';
+import { readStore } from './ahead.js';
 
-let ctl, ring, frameU8, sys = null, gate = null, back = {};
+let ctl, ring, frameU8, sys = null, back = {};
 const UPTIME = 600000;          // Windows had been running for a while: the program counts its print delay (5 minutes at most) from 0
 const clock = () => UPTIME + performance.now() - t0 - pausedTotal;
 let t0 = 0, pausedTotal = 0, idle = 0, lastCaret = null, frameSeq = 0, lastPal = -1, screen = '';
@@ -19,25 +19,8 @@ self.onmessage = async e => {
   catch (err) { post({ type: 'error', message: String(err && err.message || err), stack: String(err && err.stack || '') }); }
 };
 
-/** A disc file, read when the program opens it. On a busy host the read waits (the program is blocked meanwhile, as on
- *  a slow CD); when the waits run out the page shows the file with a retry button, and the read starts over. */
-function fetchSync(url, size) {
-  const bytes = gate.getSync(url, err => {
-    Atomics.store(ctl, CTL.RETRY, 0);
-    post({ type: 'stalled', file: err.file, status: err.status });
-    while (!Atomics.load(ctl, CTL.RETRY)) {
-      if (Atomics.load(ctl, CTL.QUIT)) throw new QuitRequest();
-      Atomics.wait(ctl, CTL.RETRY, 0, 1000);
-    }
-    Atomics.store(ctl, CTL.RETRY, 0);
-  }, size);
-  if (bytes.length !== size) throw new Error(`${url.pathname}: ${bytes.length} bytes instead of ${size}`);
-  return bytes;
-}
-
-async function start({ dir, backSpots, printerDpi, channel, files, audio, cmdline = '', module, meta, index, pack, fonts, net, debug, trace }) {
+async function start({ dir, backSpots, printerDpi, channel, files, audio, cmdline = '', module, meta, index, pack, store, fonts, debug, trace }) {
   ctl = new Int32Array(channel.ctl); ring = new RingReader(channel); frameU8 = new Uint8Array(channel.frame); back = backSpots;
-  gate = new Gate(net.sab, net.epoch, { onBusy: ms => post({ type: 'busy', ms }), onClear: () => post({ type: 'unbusy' }) });
   await Promise.all(fonts.map(async ([family, weight, buf]) => { const f = new FontFace(family, buf, { weight }); await f.load(); self.fonts.add(f); }));
   const packed = new Uint8Array(pack), cache = [], stats = {};
   for (const [p, f] of Object.entries(index)) { stats[p] = { size: f.size, time: f.time }; if (f.at !== undefined) cache.push([p, packed.subarray(f.at, f.at + f.size)]); }
@@ -61,7 +44,10 @@ async function start({ dir, backSpots, printerDpi, channel, files, audio, cmdlin
     log: debug ? (...a) => post({ type: 'log', text: a.join(' ') }) : null,
     vfs: {
       index: stats, files: new Map(files), cache,
-      fetchFile: p => { post({ type: 'read', path: p }); return fetchSync(new URL(index[p].url), index[p].size); },
+      fetchFile: p => {
+        const w0 = performance.now(), bytes = readStore(store, index[p], () => post({ type: 'need', path: p }), () => { if (Atomics.load(ctl, CTL.QUIT)) throw new QuitRequest(); });
+        post({ type: 'read', path: p, waited: performance.now() - w0 }); return bytes;
+      },
       onChange: (p, entry) => post({ type: 'file', path: p, entry: entry ? (entry.dir ? { dir: true, time: entry.time } : { data: entry.data.slice(), time: entry.time }) : null }),
     },
   };

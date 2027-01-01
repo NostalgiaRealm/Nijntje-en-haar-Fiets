@@ -4,18 +4,27 @@
 //   node tools/kit/serve.mjs [--site dist] [--listen 8080]
 // serve(folder, options) gives { url, log, counts, set, close }. Options: path '/game/', isolate, immutable (RegExp),
 // limit + seconds (+ status, retryAfter): refuse what comes after; cut (function): that answer ends halfway the first time;
-// tls { key, cert }.
+// tls { key, cert }; delay (ms before each answer) + rate (bytes a second, all answers together): a mobile connection.
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
+import { Transform } from 'node:stream';
 
 const TYPES = { htm: 'text/html', html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', wasm: 'application/wasm', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon', mp4: 'video/mp4', webm: 'video/webm', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', mp3: 'audio/mpeg', m4a: 'audio/mp4', ttf: 'font/ttf', woff2: 'font/woff2' };
 const ISOLATE = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' };
 
+/** Lets the bytes through no faster than rate; every answer shares the one line. */
+const paced = (pace, rate) => new Transform({ transform(chunk, _, done) {
+  pace.free = Math.max(pace.free, performance.now()) + chunk.length * 1000 / rate;
+  setTimeout(() => done(null, chunk), pace.free - performance.now());
+} });
+const waits = (ms) => (ms ? new Promise((r) => setTimeout(r, ms)) : null);
+
 export async function serve(folder, o = {}) {
-  const root = path.resolve(folder), base = o.path || '/', log = [], counts = { all: 0, refused: 0, cut: 0, bytes: 0 }, times = [], seen = new Set();
-  const answer = (req, res) => {
+  const root = path.resolve(folder), base = o.path || '/', log = [], pace = { free: 0 }, counts = { all: 0, refused: 0, cut: 0, bytes: 0 }, times = [], seen = new Set();
+  const answer = async (req, res) => {
+    if (o.delay) await waits(o.delay);
     const now = Date.now(); let name;
     try { name = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
     const note = (status, bytes = 0, extra = {}) => { counts.bytes += bytes; log.push({ t: now, status, bytes, file: name.startsWith(base) ? name.slice(base.length) || 'index.html' : name, range: req.headers.range, ...extra }); };
@@ -47,7 +56,8 @@ export async function serve(folder, o = {}) {
     }
     note(status, size); res.writeHead(status, { ...h, 'Content-Length': size });
     if (!size) { res.end(); return; }
-    fs.createReadStream(file, { start: a, end: b }).on('error', () => res.destroy()).pipe(res);
+    const bytes = fs.createReadStream(file, { start: a, end: b, ...(o.rate ? { highWaterMark: 16384 } : {}) }).on('error', () => res.destroy());
+    (o.rate ? bytes.pipe(paced(pace, o.rate)) : bytes).pipe(res);
   };
   const server = o.tls ? https.createServer(o.tls, answer) : http.createServer(answer);
   await new Promise((ok, no) => { server.on('error', no); server.listen(o.listen || 0, '127.0.0.1', ok); });

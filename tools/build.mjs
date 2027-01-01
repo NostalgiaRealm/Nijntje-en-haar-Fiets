@@ -32,9 +32,9 @@ for (const f of fs.readdirSync(path.join(ROOT, 'public/licenses'))) cp(path.join
 cp(path.join(ROOT, `source/help/${GAME.help}.json`), path.join(OUT, `game/help/${GAME.help}.json`));   // made by tools/help-from-rtf.py
 
 // The disc as drive D:. Pictures and texts are one download at the start (start.pack, the files one after another);
-// the sounds are fetched when they are played. The index has the DOS paths.
+// the sounds are fetched ahead while the game runs: long ones one by one, small ones in bundles (GAME.setOf). The index has the DOS paths.
 const time = ((1997 - 1980) << 25 | 10 << 21 | 1 << 16) >>> 0;   // git keeps no file dates and the program asks for none
-const index = {}, parts = []; let size = 0, single = 0;
+const index = {}, parts = [], bundles = {}; let size = 0, single = 0;
 (function walk(dir, rel) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
     const p = path.join(dir, e.name), r = rel + e.name.normalize('NFC');
@@ -42,15 +42,18 @@ const index = {}, parts = []; let size = 0, single = 0;
     if (!GAME.onSite(r)) continue;
     const data = fs.readFileSync(p), key = 'D:\\' + r.replaceAll('/', '\\').toUpperCase();
     // eslint-disable-next-line no-control-regex -- a name with accents stays out of addresses and packages
-    if (GAME.inPack(r) || /[^\x00-\x7f]/.test(r)) { index[key] = { size: data.length, time, at: size }; parts.push(data); size += data.length; continue; }
-    index[key] = { size: data.length, time, url: 'disc/' + r.split('/').map(encodeURIComponent).join('/') };
+    if (GAME.inPack(r) || /[^\x00-\x7f]/.test(r)) { index[key] = { size: data.length, time, at: size }; parts.push(data); size += data.length; if (!/\.EXE$/i.test(r)) continue; }   // the program stays on the site for open tabs of 1.0.0
+    else index[key] = { size: data.length, time, url: 'disc/' + r.split('/').map(encodeURIComponent).join('/') };
+    const set = GAME.setOf(r);
+    if (set) { const b = bundles[set] ||= { parts: [], size: 0 }; Object.assign(index[key], { set, from: b.size }); b.parts.push(data); b.size += data.length; }
     cp(p, path.join(DIST, 'disc', r)); single++;
   }
 })(DISC, '');
 fs.writeFileSync(path.join(OUT, 'game/start.pack'), Buffer.concat(parts));
+for (const [n, b] of Object.entries(bundles)) fs.writeFileSync(path.join(OUT, `game/${n}.pack`), Buffer.concat(b.parts));
 // the size of every file the page fetches whole: a server may end an answer early without saying how long it should be
 const sizes = {};
 for (const f of fs.readdirSync(path.join(OUT, 'game'), { recursive: true })) { const st = fs.statSync(path.join(OUT, 'game', f)); if (st.isFile()) sizes[f.split(path.sep).join('/')] = st.size; }
 sizes['../src/web/worker.js'] = fs.statSync(path.join(OUT, 'src/web/worker.js')).size;
-fs.writeFileSync(path.join(OUT, 'game/files.json'), JSON.stringify({ version: VERSION, sizes, index }));
+fs.writeFileSync(path.join(OUT, 'game/files.json'), JSON.stringify({ version: VERSION, sizes, sets: Object.fromEntries(Object.keys(bundles).map(n => [n, `${n}.pack`])), index }));
 console.log(`${path.relative(ROOT, DIST) || '.'}/ ready (${REL}): ${parts.length} files in start.pack (${(size / 1048576).toFixed(1)} MB), ${single} separate`);

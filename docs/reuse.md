@@ -10,6 +10,7 @@ The base is Nijntje en de Dieren 1.0.0; its `docs/reuse.md` describes the genera
 | `tools/explore.mjs --site DIR` | plays the steps on another build |
 | `tools/check-games.mjs`, `pointOut`, `shadows`, `follow` in `tools/lib/play.mjs` | examples of playing games with random questions from the picture alone |
 | `package.json` | `"${PORT_PYTHON:-python3}"` in quotes, for a project folder with spaces |
+| `GAME.ahead`, `GAME.setOf` in `source/game.js`, `tools/check-slow.mjs` | the loader is the one of Nijntje en de Dieren 1.0.2. What to fetch next depends here on the reading mode in the .INI file, so the page also looks when that file changes. Fetch the first line of the coming pages before a large bundle: downloads go one after another, and on 3G the bundle of words holds up the rest for 10 seconds |
 
 Taken from sister ports: the 18.2 Hz `GetTickCount` (Zomer/Winter), drawing a still picture once more for WebKit and hiding an empty developer section (Feest, School), `e.cancelable` (Opa en Oma).
 

@@ -4,13 +4,14 @@
 //   quiet-audio node tools/kit/check-installed.mjs chrome|firefox [--url LIVE] [--site dist]
 // Chrome is driven over CDP. Firefox is driven over WebDriver BiDi, since Playwright only supports its own Firefox.
 import fs from 'node:fs';
+import { createServer } from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { OUT, SITE, game, opt, own, player, pw, ready, results, sleep } from './lib.mjs';
 import { serve } from './serve.mjs';
 
 const which = process.argv[2]; if (!['chrome', 'firefox'].includes(which)) { console.error('chrome or firefox?'); process.exit(2); }
-const out = path.resolve(OUT, 'installed-' + which), profile = path.join(out, 'profile'), port = which === 'chrome' ? 9341 : 9342;
+const out = path.resolve(OUT, 'installed-' + which), profile = path.join(out, 'profile'), port = await new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port: n } = s.address(); s.close(() => r(n)); }); });   // a free one: with a fixed port two projects drove, and closed, each other's browser
 const server = opt('url') ? null : await serve(SITE, { ...game.host, path: game.path }), url = opt('url') || server.url, { check, log, finish } = results('installed ' + which);
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(profile, { recursive: true });
 if (which === 'firefox') fs.writeFileSync(path.join(profile, 'user.js'), 'user_pref("media.volume_scale", "0.0");\nuser_pref("browser.shell.checkDefaultBrowser", false);\nuser_pref("datareporting.policy.dataSubmissionEnabled", false);\n');
@@ -60,7 +61,7 @@ async function firefox() {
     waitForFunction: async (fn, arg, { timeout }) => { const end = Date.now() + timeout; while (Date.now() < end) { if (await evaluate(fn, arg).catch(() => false)) return; await sleep(150); } throw new Error('timeout: ' + fn); },
     locator: (sel) => { const l = { first: () => l, isChecked: () => evaluate((s) => document.querySelector(s).checked, sel), setChecked: (on) => evaluate(([s, on]) => { const c = document.querySelector(s); if (c.checked !== on) c.click(); }, [sel, on]), boundingBox: () => box(sel), isVisible: () => evaluate((s) => !!document.querySelector(s)?.getClientRects().length, sel), scrollIntoViewIfNeeded: () => evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'nearest' }), sel) }; return l; },
     keyboard: { press: (k) => tap({ KeyE: 'e', Enter: '\uE006', Escape: '\uE00C' }[k] ?? k), type: async (t, { delay = 50 } = {}) => { for (const c of t) { await tap(c); await sleep(delay); } } },
-    screenshot: async ({ path: f }) => fs.writeFileSync(f, Buffer.from((await send('browsingContext.captureScreenshot', { context })).data, 'base64')),
+    screenshot: async ({ path: f, clip }) => { const b = Buffer.from((await send('browsingContext.captureScreenshot', { context, ...(clip && { clip: { type: 'box', ...clip } }) })).data, 'base64'); if (f) fs.writeFileSync(f, b); return b; },
   };
   return { context: {}, page, close: () => send('browser.close').catch(() => {}) };
 }

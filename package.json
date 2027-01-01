@@ -1,6 +1,6 @@
 {
   "name": "nijntje-en-haar-fiets",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "nijntje en haar fiets (1997): the original 16-bit Windows program recompiled to WebAssembly",
   "type": "module",
