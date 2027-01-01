@@ -54,6 +54,7 @@ How long the game stood still for downloads, on a line simulated on this compute
 | Website update from 1.0.0: returning player, open tab, new visitor. Chromium | passed; unchanged files are not downloaded again |
 | Pointing out: both series and the start of the first again. Chromium | passed |
 | Processor time and memory | 3.3 ms per picture on the busiest thread, measured while the computer was in use; memory level at 67 MB |
+| Public website, 1 January 2027: 416 file and header checks against the release | passed; not played there again |
 
 Not repeated: the comparison of the 51 pictures, shadows and the path to their end, the controller and touch checks, installed Chrome and Firefox. The desktop packages were built from the tested source but not started again, and Android was not repeated.
 
